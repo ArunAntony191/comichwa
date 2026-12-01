@@ -50,6 +50,12 @@ const ALL_FORMATS = [
   { id: "e197df38-d0e7-43b5-9b09-2842d0c326dd", name: "Web Comic" }
 ];
 
+const CONTENT_RATINGS = [
+  { value: "safe", label: "Safe", nsfw: false },
+  { value: "suggestive", label: "Suggestive", nsfw: false },
+  { value: "erotica", label: "Erotica", nsfw: true },
+];
+
 const SORT_OPTIONS = [
   { value: "relevance", label: "Best match" },
   { value: "followedCount", label: "Popularity" },
@@ -108,9 +114,11 @@ export default function BrowseFilters({
   const [showAdvanced, setShowAdvanced] = useState(true);
   const [genresOpen, setGenresOpen] = useState(false);
   const [yearOpen, setYearOpen] = useState(false);
+  const [ratingsOpen, setRatingsOpen] = useState(false);
   const [tagSearch, setTagSearch] = useState("");
   const dropdownRef = useRef(null);
   const yearDropdownRef = useRef(null);
+  const ratingsDropdownRef = useRef(null);
 
   // Generate year list from current year down to 1950
   const currentYear = new Date().getFullYear();
@@ -121,12 +129,27 @@ export default function BrowseFilters({
     const checkNsfwSetting = () => {
       const isAllowed = localStorage.getItem("comichwa_allow_nsfw") === "true";
       setAllowNsfw(isAllowed);
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const hasRatingsParam = urlParams.has("ratings");
+
+      if (isAllowed && !hasRatingsParam) {
+        const allRatings = ["safe", "suggestive", "erotica"];
+        setSelectedRatings(allRatings);
+        urlParams.set("ratings", allRatings.join(","));
+        router.replace(`/browse?${urlParams.toString()}`);
+      } else if (!isAllowed && hasRatingsParam) {
+        setSelectedRatings(["safe", "suggestive"]);
+        urlParams.delete("ratings");
+        const qs = urlParams.toString();
+        router.replace(qs ? `/browse?${qs}` : "/browse");
+      }
     };
 
     checkNsfwSetting();
     window.addEventListener("comichwa_settings_changed", checkNsfwSetting);
     return () => window.removeEventListener("comichwa_settings_changed", checkNsfwSetting);
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -135,6 +158,9 @@ export default function BrowseFilters({
       }
       if (yearDropdownRef.current && !yearDropdownRef.current.contains(event.target)) {
         setYearOpen(false);
+      }
+      if (ratingsDropdownRef.current && !ratingsDropdownRef.current.contains(event.target)) {
+        setRatingsOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -164,7 +190,7 @@ export default function BrowseFilters({
     if (stat) params.set("statuses", stat);
     if (yr) params.set("yearFrom", yr);
     if (mode && mode !== "AND") params.set("tagMode", mode);
-    if (allowNsfw && rts.length > 0) params.set("ratings", rts.join(","));
+    if (rts.length > 0) params.set("ratings", rts.join(","));
 
     router.push(`/browse?${params.toString()}`);
   };
@@ -208,13 +234,18 @@ export default function BrowseFilters({
     updateUrl({ tagMode: mode });
   };
 
-  const handleRatingChange = (val) => {
-    let rts = ["safe", "suggestive"];
-    if (val === "erotica") rts = ["erotica"];
-    else if (val === "all") rts = ["safe", "suggestive", "erotica"];
-    
-    setSelectedRatings(rts);
-    updateUrl({ ratings: rts });
+  const toggleRating = (val) => {
+    const isSelected = selectedRatings.includes(val);
+    let next;
+    if (isSelected) {
+      if (selectedRatings.length === 1) return; // keep at least one rating active
+      next = selectedRatings.filter(r => r !== val);
+    } else {
+      const order = CONTENT_RATINGS.map(r => r.value);
+      next = [...selectedRatings, val].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    }
+    setSelectedRatings(next);
+    updateUrl({ ratings: next });
   };
 
   const handleReset = () => {
@@ -245,6 +276,14 @@ export default function BrowseFilters({
     selectedDemographic ||
     selectedStatus ||
     yearFrom;
+
+  const orderedSelectedRatings = CONTENT_RATINGS.filter(r => selectedRatings.includes(r.value));
+  const ratingButtonLabel =
+    orderedSelectedRatings.length === 0
+      ? "Safe"
+      : orderedSelectedRatings.length === 1
+        ? orderedSelectedRatings[0].label
+        : `${orderedSelectedRatings[0].label} + ${orderedSelectedRatings.length - 1}`;
 
   return (
     <div className="space-y-4">
@@ -316,21 +355,72 @@ export default function BrowseFilters({
             </div>
 
             {/* Content Rating */}
-            <div>
+            <div className="relative" ref={ratingsDropdownRef}>
               <label className="block text-[10px] font-bold tracking-wider text-zinc-400 uppercase mb-1">Content Rating</label>
-              {allowNsfw ? (
-                <select
-                  onChange={(e) => handleRatingChange(e.target.value)}
-                  className="w-full bg-[#111315] border border-amber-500/50 rounded-lg px-3 py-2 text-amber-400 font-semibold text-xs focus:outline-none focus:border-amber-500 cursor-pointer"
+              <button
+                type="button"
+                onClick={() => setRatingsOpen(!ratingsOpen)}
+                className={`w-full bg-[#111315] border rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between transition-all cursor-pointer ${
+                  ratingsOpen
+                    ? "border-cyan-500 ring-2 ring-cyan-500/20 text-zinc-100 font-medium"
+                    : "border-zinc-800 text-zinc-200 hover:border-zinc-700 font-medium"
+                }`}
+              >
+                <span className="truncate">{ratingButtonLabel}</span>
+                <svg
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform ${ratingsOpen ? "rotate-180 text-cyan-400" : "text-zinc-400"}`}
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
                 >
-                  <option value="safe">Safe + Suggestive</option>
-                  <option value="erotica">Erotica (18+)</option>
-                  <option value="all">Safe, Suggestive & Erotica</option>
-                </select>
-              ) : (
-                <div className="w-full bg-[#111315] border border-zinc-800 rounded-lg px-3 py-2 text-emerald-400 font-semibold text-xs flex items-center justify-between">
-                  <span>Safe</span>
-                  <span className="text-[10px] bg-emerald-500/20 px-1.5 py-0.5 rounded text-emerald-300">SFW</span>
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              {ratingsOpen && (
+                <div className="absolute left-0 right-0 mt-1.5 bg-[#181b1f] border border-zinc-800 rounded-xl shadow-2xl p-2 z-50 space-y-1">
+                  {CONTENT_RATINGS.map((rating) => {
+                    const isChecked = selectedRatings.includes(rating.value);
+                    const isLocked = rating.nsfw && !allowNsfw;
+
+                    return (
+                      <button
+                        key={rating.value}
+                        type="button"
+                        disabled={isLocked}
+                        onClick={() => !isLocked && toggleRating(rating.value)}
+                        className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors ${
+                          isLocked
+                            ? "opacity-45 cursor-not-allowed text-zinc-500"
+                            : "hover:bg-zinc-800/70 text-zinc-200 cursor-pointer"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <span
+                            className={`w-4 h-4 rounded-[4px] flex items-center justify-center transition-colors ${
+                              isChecked
+                                ? "bg-cyan-400 border border-cyan-400 text-black"
+                                : "border border-zinc-600 bg-transparent"
+                            }`}
+                          >
+                            {isChecked && (
+                              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                              </svg>
+                            )}
+                          </span>
+                          <span className={isChecked ? "text-zinc-100 font-medium" : "text-zinc-400"}>
+                            {rating.label}
+                          </span>
+                        </span>
+                        {isLocked && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">
+                            18+
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>

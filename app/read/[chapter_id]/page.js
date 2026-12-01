@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getChapterInfo, getChapterPages, getAdjacentChapters } from "@/lib/mangadex";
 import { notFound } from "next/navigation";
+import ReaderTracker from "@/app/components/ReaderTracker";
 
 export default async function ReaderPage({ params }) {
   const { chapter_id } = await params;
@@ -25,6 +26,11 @@ export default async function ReaderPage({ params }) {
 
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
+      <ReaderTracker
+        manga={{ id: chapter.mangaId, title: chapter.mangaTitle }}
+        chapterId={chapter.id}
+        chapterNum={chapter.chapter}
+      />
       {/* Sticky Top Bar */}
       <header className="sticky top-0 z-50 bg-zinc-950/95 backdrop-blur-sm border-b border-zinc-800 flex items-center h-14 px-4 gap-3">
         <Link href={`/title/${chapter.mangaId}`} className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors shrink-0">

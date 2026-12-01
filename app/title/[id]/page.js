@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getMangaById, getMangaChapters, getAlternateMangaChapters } from "@/lib/mangadex";
 import { notFound } from "next/navigation";
 import ChapterList from "@/app/components/ChapterList";
+import TitleActions from "@/app/components/TitleActions";
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
@@ -98,6 +99,17 @@ export default async function TitlePage({ params }) {
 
             {/* Synopsis */}
             <p className="text-sm text-zinc-400 leading-relaxed line-clamp-4 mt-1">{manga.description || "No description available."}</p>
+
+            {/* User Library Status & Reading Progress */}
+            <TitleActions
+              manga={{
+                id: manga.id,
+                title: manga.title,
+                coverUrl: manga.coverUrl,
+                type: manga.type,
+              }}
+              totalChapters={chapters.length}
+            />
           </div>
         </div>
 
@@ -168,7 +180,16 @@ export default async function TitlePage({ params }) {
               </div>
             </div>
           ) : (
-            <ChapterList chapters={chapters} source={source} alternateTitle={alternateTitle} officialLinks={manga.officialLinks} mangaTitle={manga.title} />
+            <ChapterList
+              chapters={chapters}
+              source={source}
+              alternateTitle={alternateTitle}
+              officialLinks={manga.officialLinks}
+              mangaTitle={manga.title}
+              mangaId={manga.id}
+              mangaCover={manga.coverUrl}
+              mangaType={manga.type}
+            />
           )}
         </div>
       </main>

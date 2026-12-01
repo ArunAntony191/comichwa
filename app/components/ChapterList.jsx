@@ -3,8 +3,23 @@
 import { useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import Pagination from "@/app/components/Pagination";
+import { useAuth } from "@/app/context/AuthContext";
 
-export default function ChapterList({ chapters = [], source = "mangadex", alternateTitle = null, officialLinks = [], mangaTitle = "" }) {
+export default function ChapterList({
+  chapters = [],
+  source = "mangadex",
+  alternateTitle = null,
+  officialLinks = [],
+  mangaTitle = "",
+  mangaId = "",
+  mangaCover = "",
+  mangaType = "Manga",
+}) {
+  const { user, library, markChapterRead } = useAuth();
+  const readSet = useMemo(() => {
+    const list = (user && mangaId && library[mangaId]?.read_chapters) || [];
+    return new Set(list);
+  }, [user, mangaId, library]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [searchQuery, setSearchQuery] = useState("");
@@ -322,39 +337,74 @@ export default function ChapterList({ chapters = [], source = "mangadex", altern
           {visibleChapters.map(ch => {
             const isExternal = ch.isExternal && ch.externalUrl;
             const href = isExternal ? ch.externalUrl : `/read/${ch.id}`;
+            const isRead = readSet.has(ch.id);
             return (
-              <Link
+              <div
                 key={ch.id}
-                href={href}
-                target={isExternal ? "_blank" : undefined}
-                rel={isExternal ? "noopener noreferrer" : undefined}
-                className="flex items-center justify-between px-5 py-3.5 bg-card hover:bg-zinc-800 transition-colors group"
+                className={`flex items-center justify-between px-5 py-3.5 bg-card hover:bg-zinc-800 transition-colors group ${
+                  isRead ? "opacity-65" : ""
+                }`}
               >
-                <div className="flex items-center gap-3 flex-wrap">
-                  <span className="font-semibold text-zinc-200 group-hover:text-primary transition-colors">
-                    Chapter {ch.chapter}
-                    {ch.title && <span className="text-zinc-500 font-normal ml-2 text-sm">— {ch.title}</span>}
-                  </span>
-                  {ch.isExternal && (
-                    <span className="text-xs px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-400 border border-yellow-500/30 font-medium">
-                      External
+                <Link
+                  href={href}
+                  target={isExternal ? "_blank" : undefined}
+                  rel={isExternal ? "noopener noreferrer" : undefined}
+                  className="flex-1 flex items-center justify-between gap-4 min-w-0"
+                >
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <span className="font-semibold text-zinc-200 group-hover:text-primary transition-colors">
+                      Chapter {ch.chapter}
+                      {ch.title && <span className="text-zinc-500 font-normal ml-2 text-sm">— {ch.title}</span>}
                     </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-6 text-sm text-zinc-500 shrink-0">
-                  <span className="hidden sm:flex items-center gap-1">
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                    {isRead && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold">
+                        ✓ Read
+                      </span>
+                    )}
+                    {ch.isExternal && (
+                      <span className="text-xs px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-400 border border-yellow-500/30 font-medium">
+                        External
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-6 text-sm text-zinc-500 shrink-0">
+                    <span className="hidden sm:flex items-center gap-1">
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </svg>
+                      {ch.group || "Official"}
+                    </span>
+                    <span className="w-20 text-right text-xs">
+                      {ch.publishedAt
+                        ? new Date(ch.publishedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                        : ""}
+                    </span>
+                  </div>
+                </Link>
+                {user && mangaId && (
+                  <button
+                    type="button"
+                    title={isRead ? "Mark as unread" : "Mark as read"}
+                    onClick={() =>
+                      markChapterRead(
+                        { id: mangaId, title: mangaTitle, coverUrl: mangaCover, type: mangaType },
+                        ch.id,
+                        ch.chapter,
+                        !isRead
+                      )
+                    }
+                    className={`ml-3 p-1.5 rounded-lg border text-xs transition-colors cursor-pointer shrink-0 ${
+                      isRead
+                        ? "border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10"
+                        : "border-zinc-700 text-zinc-500 hover:text-zinc-200 hover:border-zinc-500"
+                    }`}
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
-                    {ch.group || "Official"}
-                  </span>
-                  <span className="w-20 text-right text-xs">
-                    {ch.publishedAt
-                      ? new Date(ch.publishedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-                      : ""}
-                  </span>
-                </div>
-              </Link>
+                  </button>
+                )}
+              </div>
             );
           })}
         </div>

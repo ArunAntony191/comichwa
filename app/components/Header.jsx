@@ -3,12 +3,16 @@ import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import SettingsModal from "@/app/components/SettingsModal";
+import AuthModal from "@/app/components/AuthModal";
+import { useAuth } from "@/app/context/AuthContext";
 
 export default function Header() {
   const router = useRouter();
+  const { user, openAuthModal, signOut, library } = useAuth();
   const [query, setQuery] = useState("");
   const [translated, setTranslated] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   useEffect(() => {
     // Sync initial preferences on mount
@@ -53,6 +57,11 @@ export default function Header() {
           <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-zinc-400 ml-2">
             <Link href="/" className="hover:text-white transition-colors">Home</Link>
             <Link href="/browse" className="hover:text-white transition-colors">Browse</Link>
+            {user && (
+              <Link href="/library" className="hover:text-white transition-colors">
+                My Library
+              </Link>
+            )}
           </nav>
 
           {/* Search & Translation & Settings controls */}
@@ -98,12 +107,70 @@ export default function Header() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
             </button>
+
+            {/* Auth / Login Button (Top Right) */}
+            {user ? (
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen((v) => !v)}
+                  title={user.email}
+                  className="flex items-center gap-2 rounded-full border border-primary/40 bg-card hover:border-primary pl-1.5 pr-3 py-1 text-xs font-semibold text-zinc-200 transition-all cursor-pointer"
+                >
+                  <span className="w-6 h-6 rounded-full bg-primary text-white font-bold flex items-center justify-center uppercase text-[11px]">
+                    {user.email?.[0] || "U"}
+                  </span>
+                  <span className="hidden sm:inline max-w-[110px] truncate">
+                    {user.email?.split("@")[0]}
+                  </span>
+                </button>
+
+                {userMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-56 bg-card border border-border rounded-xl shadow-2xl p-2 z-50 space-y-1">
+                    <div className="px-3 py-2 border-b border-border">
+                      <p className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold">Signed in as</p>
+                      <p className="text-xs text-zinc-200 font-medium truncate">{user.email}</p>
+                    </div>
+                    <Link
+                      href="/library"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition-colors"
+                    >
+                      <span>My Library</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary font-bold">
+                        {Object.keys(library).length}
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setUserMenuOpen(false);
+                        await signOut();
+                      }}
+                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    >
+                      Sign Out
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuthModal("login")}
+                className="rounded-full bg-primary hover:bg-primary-hover text-white px-4 py-1.5 text-xs font-bold transition-all shrink-0 cursor-pointer shadow-sm"
+              >
+                Login
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       {/* Settings Modal */}
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      {/* Auth Modal */}
+      <AuthModal />
     </>
   );
 }

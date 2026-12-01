@@ -62,6 +62,7 @@ export default async function BrowsePage({ searchParams }) {
         initialYearFrom={yearFrom}
         initialYearTo={yearTo}
         initialTagMode={tagMode}
+        initialRatings={ratings}
       />
 
       {/* Interactive Grid & List Results View */}
