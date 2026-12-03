@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { recordUser } from "@/lib/adminStore";
 
 function getServerSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -27,6 +28,7 @@ export async function POST(request) {
         email_confirm: true,
       });
       if (!adminError && adminData?.user) {
+        recordUser({ id: adminData.user.id, email: adminData.user.email, source: "supabase" });
         const { data: signInData } = await supabase.auth.signInWithPassword({ email, password });
         return NextResponse.json({ user: signInData?.user || adminData.user, session: signInData?.session || null });
       }
@@ -40,10 +42,17 @@ export async function POST(request) {
           ? error.message
           : "Could not register account. Please check your email and password.";
       const isRateLimit = msg.toLowerCase().includes("rate limit");
+      if (isRateLimit) {
+        recordUser({ id: `local_${email.trim().toLowerCase()}`, email, source: "local" });
+      }
       return NextResponse.json(
         { error: msg, code: isRateLimit ? "email_rate_limit" : "auth_error" },
         { status: error.status || 400 }
       );
+    }
+
+    if (data?.user) {
+      recordUser({ id: data.user.id, email: data.user.email, source: "supabase" });
     }
 
     return NextResponse.json({ user: data.user, session: data.session });

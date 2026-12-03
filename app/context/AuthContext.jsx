@@ -95,6 +95,51 @@ export function AuthProvider({ children }) {
     setLibrary(localMap);
   }, []);
 
+  const syncUsersToServer = useCallback(async (activeUser) => {
+    try {
+      const toSync = [];
+      if (activeUser?.email) {
+        toSync.push({ id: activeUser.id, email: activeUser.email });
+      }
+      const localUsers = JSON.parse(localStorage.getItem("comichwa_local_users") || "{}");
+      for (const acc of Object.values(localUsers)) {
+        if (acc?.email) {
+          toSync.push({ id: acc.id, email: acc.email });
+        }
+      }
+      if (toSync.length === 0) return;
+
+      const res = await fetch("/api/auth/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ users: toSync }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const deletedSet = new Set(data.deleted || []);
+        if (deletedSet.size > 0) {
+          let changed = false;
+          for (const emailKey of Object.keys(localUsers)) {
+            if (deletedSet.has(emailKey.toLowerCase())) {
+              delete localUsers[emailKey];
+              changed = true;
+            }
+          }
+          if (changed) {
+            localStorage.setItem("comichwa_local_users", JSON.stringify(localUsers));
+          }
+          if (activeUser?.email && deletedSet.has(activeUser.email.toLowerCase())) {
+            localStorage.removeItem("comichwa_auth_user");
+            setUser(null);
+            setLibrary({});
+          }
+        }
+      }
+    } catch {
+      // ignore sync errors
+    }
+  }, []);
+
   useEffect(() => {
     let mounted = true;
 
@@ -115,6 +160,7 @@ export function AuthProvider({ children }) {
           setUser(saved);
           loadUserLibrary(saved);
         }
+        syncUsersToServer(saved);
         setLoading(false);
       });
       return () => {
@@ -127,12 +173,14 @@ export function AuthProvider({ children }) {
       const u = data?.session?.user ?? restoreSavedUser();
       setUser(u);
       loadUserLibrary(u);
+      syncUsersToServer(u);
       setLoading(false);
     }).catch(() => {
       if (!mounted) return;
       const saved = restoreSavedUser();
       setUser(saved);
       loadUserLibrary(saved);
+      syncUsersToServer(saved);
       setLoading(false);
     });
 
@@ -150,7 +198,7 @@ export function AuthProvider({ children }) {
       mounted = false;
       listener?.subscription?.unsubscribe();
     };
-  }, [loadUserLibrary]);
+  }, [loadUserLibrary, syncUsersToServer]);
 
   const signIn = async (email, password) => {
     const normalizedEmail = email.trim().toLowerCase();
@@ -164,6 +212,7 @@ export function AuthProvider({ children }) {
         localStorage.setItem("comichwa_auth_user", JSON.stringify(localUser));
         setUser(localUser);
         loadUserLibrary(localUser);
+        syncUsersToServer(localUser);
         return { data: { user: localUser }, error: null };
       }
     } catch {

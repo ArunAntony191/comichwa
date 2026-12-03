@@ -102,22 +102,20 @@ export default function AuthModal() {
           <button
             type="button"
             onClick={() => switchMode("login")}
-            className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              authMode === "login"
-                ? "bg-primary text-white shadow-sm"
-                : "text-zinc-400 hover:text-white"
-            }`}
+            className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${authMode === "login"
+              ? "bg-primary text-white shadow-sm"
+              : "text-zinc-400 hover:text-white"
+              }`}
           >
             Login
           </button>
           <button
             type="button"
             onClick={() => switchMode("register")}
-            className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              authMode === "register"
-                ? "bg-primary text-white shadow-sm"
-                : "text-zinc-400 hover:text-white"
-            }`}
+            className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${authMode === "register"
+              ? "bg-primary text-white shadow-sm"
+              : "text-zinc-400 hover:text-white"
+              }`}
           >
             Register
           </button>
@@ -198,6 +196,10 @@ export default function AuthModal() {
                 : "Create Account"}
           </button>
         </form>
+
+        <p className="text-[11px] text-center text-zinc-400">
+          You don&apos;t need to register or login to read — all comics are free to read without an account.
+        </p>
       </div>
     </div>
   );

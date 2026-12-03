@@ -19,8 +19,10 @@ export default async function TitlePage({ params }) {
   const manga = await getMangaById(id);
   if (!manga) notFound();
 
-  // 1. Try primary MangaDex entry first
-  let { chapters } = await getMangaChapters(id);
+  const isExternalSource = String(id).startsWith("al-") || String(id).startsWith("mu-");
+
+  // 1. Try primary MangaDex entry first (unless from AniList/MangaUpdates)
+  let { chapters } = isExternalSource ? { chapters: [] } : await getMangaChapters(id);
   let source = "mangadex";
   let alternateTitle = null;
 
